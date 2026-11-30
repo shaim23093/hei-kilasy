@@ -21,6 +21,25 @@ import org.springframework.stereotype.Component;
 @Component
 public class GradeReport {
 
+    public static BigDecimal calculateGrade(BigDecimal rawPoints, BigDecimal maxPoints, LocalDate deadline,
+            LocalDateTime submittedAt) {
+        if (maxPoints.signum() <= 0) {
+            return BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
+        }
+        long daysLate = 0;
+        if (deadline != null) {
+            LocalDateTime lateFrom = deadline.plusDays(1).atStartOfDay();
+            if (submittedAt.isAfter(lateFrom)) {
+                java.time.Duration delay = java.time.Duration.between(lateFrom, submittedAt);
+                daysLate = delay.toDays() + (delay.minusDays(delay.toDays()).isZero() ? 0 : 1);
+            }
+        }
+        BigDecimal penalty = BigDecimal.valueOf(Math.min(daysLate, 5)).multiply(new BigDecimal("0.1"));
+        BigDecimal grade = rawPoints.multiply(new BigDecimal("20")).divide(maxPoints, 10, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.ONE.subtract(penalty)).max(BigDecimal.ZERO);
+        return grade.setScale(1, RoundingMode.HALF_UP);
+    }
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
@@ -71,12 +90,7 @@ public class GradeReport {
                 } else {
                     BigDecimal raw = (BigDecimal) row.get("raw_points");
                     BigDecimal max = (BigDecimal) row.get("max_points");
-                    long minutesLate = deadline == null ? 0
-                            : java.time.Duration.between(deadline.plusDays(1).atStartOfDay(), submittedAt).toMinutes();
-                    long daysLate = minutesLate <= 0 ? 0 : (minutesLate + 1439) / 1440;
-                    BigDecimal penalty = BigDecimal.valueOf(Math.min(daysLate, 5)).multiply(new BigDecimal("0.1"));
-                    BigDecimal grade = raw.multiply(new BigDecimal("20")).divide(max, 1, RoundingMode.HALF_UP)
-                            .multiply(BigDecimal.ONE.subtract(penalty)).setScale(1, RoundingMode.HALF_UP);
+                    BigDecimal grade = calculateGrade(raw, max, deadline, submittedAt);
                     line.put("status", "CORRIGÉ");
                     line.put("grade", grade);
                     line.put("feedback", row.get("feedback"));
