@@ -37,9 +37,7 @@ public class CsvExport {
                 java.time.LocalDate deadline = row.get("deadline") == null ? null
                         : ((java.sql.Date) row.get("deadline")).toLocalDate();
                 java.time.LocalDateTime submittedAt = ((java.sql.Timestamp) row.get("submitted_at")).toLocalDateTime();
-                long minutesLate = deadline == null ? 0
-                        : java.time.Duration.between(deadline.plusDays(1).atStartOfDay(), submittedAt).toMinutes();
-                long daysLate = minutesLate <= 0 ? 0 : (minutesLate + 1439) / 1440;
+                long daysLate = LateSubmission.startedDays(deadline, submittedAt);
                 n = n * (1 - Math.min(daysLate * 0.10, 0.50));
                 n = Math.floor(n * 10) / 10;
                 note = String.valueOf(n).replace('.', ',');
